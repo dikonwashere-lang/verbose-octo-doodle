@@ -48,7 +48,7 @@ jobs:
           NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
           MODEL_PATH: models/Qwen3.5-9B-Q4_K_M.gguf
           PORT: "8080"
-          CONTEXT_SIZE: "100000"
+          CONTEXT_SIZE: "65536"
         run: |
           chmod +x scripts/*.sh
           exec bash scripts/watchdog.sh
