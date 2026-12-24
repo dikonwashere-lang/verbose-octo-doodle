@@ -2,9 +2,9 @@
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p logs
-MODEL_LOG="$PWD/logs/model-mistralrs.log"
+MODEL_LOG="$PWD/logs/model-kinetic.log"
 PROXY_LOG="$PWD/logs/auth-proxy.log"
-TUNNEL_LOG="$PWD/logs/tunnel-mistralrs.log"
+TUNNEL_LOG="$PWD/logs/tunnel-kinetic.log"
 model_pid=""
 proxy_pid=""
 tunnel_pid=""
@@ -19,7 +19,7 @@ stop_children() {
 trap stop_children EXIT INT TERM
 
 start_model() {
-  echo "Starting mistral.rs Qwen3.5-4B model..."
+  echo "Starting Kinetic Qwen3.5-4B model..."
   bash scripts/start-mistralrs.sh >>"$MODEL_LOG" 2>&1 &
   model_pid=$!
 }
@@ -38,12 +38,12 @@ start_model
 start_proxy
 start_tunnel
 
-echo "mistral.rs watchdog active. Authenticated API: http://127.0.0.1:${PORT:-8080}/v1"
+echo "Kinetic watchdog active. Authenticated API: http://127.0.0.1:${PORT:-8080}/v1"
 
 while true; do
   sleep 20
   if ! kill -0 "$model_pid" 2>/dev/null; then
-    echo "mistral.rs exited; restarting..."
+    echo "Kinetic exited; restarting..."
     start_model
   fi
   if ! kill -0 "$proxy_pid" 2>/dev/null; then
