@@ -2,9 +2,7 @@
 set -Eeuo pipefail
 
 sudo apt-get update
-sudo apt-get install -y --no-install-recommends ca-certificates curl python3 python3-pip
-
-python3 -m pip install --break-system-packages -U huggingface_hub
+sudo apt-get install -y --no-install-recommends ca-certificates curl python3
 
 curl -fsSL https://mistralrs.dev/install.sh | sh -s -- --backend cpu --yes
 echo "$HOME/.local/bin" >> "$GITHUB_PATH"
