@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 MODEL_ID="${MODEL_ID:-unsloth/Qwen3.5-4B-MTP-GGUF}"
 MODEL_PORT="${MODEL_PORT:-8081}"
-CONTEXT_SIZE="${CONTEXT_SIZE:-65536}"
+CONTEXT_SIZE="${CONTEXT_SIZE:-32768}"
 KINETIC_BIN="${KINETIC_BIN:-$HOME/.local/bin/kinetic}"
 
 if [ ! -x "$KINETIC_BIN" ]; then
