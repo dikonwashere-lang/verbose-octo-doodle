@@ -19,7 +19,7 @@ stop_children() {
 trap stop_children EXIT INT TERM
 
 start_model() {
-  echo "Starting mistral.rs model..."
+  echo "Starting mistral.rs Qwen3.5-4B model..."
   bash scripts/start-mistralrs.sh >>"$MODEL_LOG" 2>&1 &
   model_pid=$!
 }
@@ -59,8 +59,8 @@ while true; do
     echo "NEXUS_PUBLIC_URL=$URL"
     LAST_URL="$URL"
   fi
-  if curl -fsS -H "Authorization: Bearer ${NEXUS_API_KEY}" "http://127.0.0.1:${PORT:-8080}/" >/dev/null 2>&1; then
-    echo "Authenticated API proxy: OK"
+  if curl -fsS -H "Authorization: Bearer ${NEXUS_API_KEY}" "http://127.0.0.1:${PORT:-8080}/health" >/dev/null 2>&1; then
+    echo "Authenticated model API health: OK"
   else
     echo "API proxy/model: starting or not ready"
   fi
