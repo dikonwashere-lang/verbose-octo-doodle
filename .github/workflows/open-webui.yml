@@ -3,11 +3,14 @@ name: NEXUS Open WebUI Tunnel
 on:
   workflow_dispatch:
     inputs:
-      nexus_api_base_url:
-        description: "Currently running NEXUS API base URL (include /v1)"
+      groq_model:
+        description: "Groq model ID"
         required: true
-        type: string
-        default: "https://distinction-fill-organic-sense.trycloudflare.com/v1"
+        type: choice
+        options:
+          - openai/gpt-oss-120b
+          - openai/gpt-oss-20b
+        default: openai/gpt-oss-120b
 
 permissions:
   contents: read
@@ -25,14 +28,13 @@ jobs:
       - name: Validate secrets and input
         shell: bash
         env:
-          NEXUS_URL: ${{ inputs.nexus_api_base_url }}
-          NEXUS_KEY: ${{ secrets.NEXUS_API_KEY }}
+          GROQ_MODEL: ${{ inputs.groq_model }}
+          GROQ_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
-          [[ "$NEXUS_URL" == https://* ]] || { echo "NEXUS API URL must start with https://"; exit 1; }
-          [[ "$NEXUS_URL" == */v1 ]] || { echo "NEXUS API URL must end in /v1"; exit 1; }
-          [[ -n "$NEXUS_KEY" ]] || { echo "Missing repository Actions secret: NEXUS_API_KEY"; exit 1; }
-          echo "NEXUS API URL and secret are configured."
+          [[ -n "$GROQ_KEY" ]] || { echo "Missing repository Actions secret: GROQ_API_KEY. Add it in Settings > Secrets and variables > Actions."; exit 1; }
+          [[ -n "$GROQ_MODEL" ]] || { echo "Choose a Groq model."; exit 1; }
+          echo "Groq API key and model are configured."
 
       - name: Install Cloudflare Tunnel client
         run: |
@@ -43,8 +45,8 @@ jobs:
       - name: Start Open WebUI connected to NEXUS
         shell: bash
         env:
-          NEXUS_URL: ${{ inputs.nexus_api_base_url }}
-          NEXUS_KEY: ${{ secrets.NEXUS_API_KEY }}
+          GROQ_MODEL: ${{ inputs.groq_model }}
+          GROQ_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           WEBUI_SECRET="$(openssl rand -hex 32)"
@@ -54,9 +56,9 @@ jobs:
             -e WEBUI_SECRET_KEY="$WEBUI_SECRET" \
             -e WEBUI_NAME="NEXUS AI" \
             -e ENABLE_PERSISTENT_CONFIG=False \
-            -e OPENAI_API_BASE_URL="$NEXUS_URL" \
-            -e OPENAI_API_KEY="$NEXUS_KEY" \
-            -e DEFAULT_MODELS="qwen3.5-9b" \
+            -e OPENAI_API_BASE_URL="https://api.groq.com/openai/v1" \
+            -e OPENAI_API_KEY="$GROQ_KEY" \
+            -e DEFAULT_MODELS="$GROQ_MODEL" \
             -e AIOHTTP_CLIENT_TIMEOUT=1800 \
             -e AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT=180 \
             -e ENABLE_VERSION_UPDATE_CHECK=False \
