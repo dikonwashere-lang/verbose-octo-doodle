@@ -4,7 +4,7 @@ set -Eeuo pipefail
 : "${NEXUS_API_KEY:?NEXUS_API_KEY is required}"
 MODEL_PATH="${MODEL_PATH:-models/Qwen3.5-9B-Q4_K_M.gguf}"
 PORT="${PORT:-8080}"
-CONTEXT_SIZE="${CONTEXT_SIZE:-4096}"
+CONTEXT_SIZE="${CONTEXT_SIZE:-16384}"
 
 test -s "$MODEL_PATH" || { echo "Model file missing: $MODEL_PATH" >&2; exit 1; }
 
