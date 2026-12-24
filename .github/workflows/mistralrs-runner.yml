@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   serve:
-    name: Start Qwen3.5 API with mistral.rs
+    name: Start Qwen3.5-4B API with mistral.rs
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -33,20 +33,14 @@ jobs:
             exit 1
           fi
 
-      - name: Install mistral.rs and dependencies
+      - name: Install mistral.rs CPU backend
         run: bash scripts/install-mistralrs.sh
-
-      - name: Download Qwen3.5-9B Q4_K_M
-        run: |
-          mkdir -p models
-          hf download axteam/Qwen3.5-9B-GGUF Qwen3.5-9B-Q4_K_M.gguf --local-dir models
-          test -s models/Qwen3.5-9B-Q4_K_M.gguf
-          df -h /
 
       - name: Start authenticated API and tunnel
         env:
           NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
-          MODEL_PATH: models/Qwen3.5-9B-Q4_K_M.gguf
+          MODEL_ID: unsloth/Qwen3.5-4B-GGUF
+          MODEL_QUANT: "4"
           PORT: "8080"
           MODEL_PORT: "8081"
           CONTEXT_SIZE: "65536"
