@@ -4,7 +4,8 @@ set -Eeuo pipefail
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends ca-certificates curl python3
 
-curl -fsSL https://mistralrs.dev/install.sh | sh -s -- --backend cpu --yes
+# Official Kinetic release installer; CPU-only binary for GitHub-hosted runners.
+curl -fsSL https://raw.githubusercontent.com/Veloresearch/kinetic/main/scripts/install.sh | sh -s -- --cpu
 echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -13,5 +14,6 @@ curl -fL --retry 3 \
   -o /tmp/cloudflared
 sudo install -m 0755 /tmp/cloudflared /usr/local/bin/cloudflared
 
-mistralrs --help
+kinetic --version
+kinetic serve --help
 cloudflared --version
