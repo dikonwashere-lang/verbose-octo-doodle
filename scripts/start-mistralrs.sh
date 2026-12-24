@@ -21,5 +21,4 @@ exec "$KINETIC_BIN" serve -hf "$MODEL_ID" \
   --port "$MODEL_PORT" \
   --alias "qwen3.5-4b" \
   --ctx-size "$CONTEXT_SIZE" \
-  --threads "$(nproc)" \
-  --reasoning off
+  --threads "$(nproc)"
