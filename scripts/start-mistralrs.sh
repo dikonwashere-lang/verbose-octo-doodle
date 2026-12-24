@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-MODEL_PATH="${MODEL_PATH:-models/Qwen3.5-9B-Q4_K_M.gguf}"
+MODEL_ID="${MODEL_ID:-unsloth/Qwen3.5-4B-GGUF}"
+MODEL_QUANT="${MODEL_QUANT:-4}"
 MODEL_PORT="${MODEL_PORT:-8081}"
 CONTEXT_SIZE="${CONTEXT_SIZE:-65536}"
+MISTRALRS_BIN="${MISTRALRS_BIN:-$HOME/.local/bin/mistralrs}"
 
-test -s "$MODEL_PATH" || { echo "Model file missing: $MODEL_PATH" >&2; exit 1; }
-command -v mistralrs >/dev/null 2>&1 || {
-  export PATH="$HOME/.local/bin:$PATH"
+if [ ! -x "$MISTRALRS_BIN" ]; then
+  MISTRALRS_BIN="$(command -v mistralrs || true)"
+fi
+[ -n "$MISTRALRS_BIN" ] && [ -x "$MISTRALRS_BIN" ] || {
+  echo "mistralrs executable not found" >&2
+  exit 1
 }
 
-echo "Starting mistral.rs with Qwen3.5-9B, context=$CONTEXT_SIZE"
-exec "$HOME/.local/bin/mistralrs" serve \
+echo "Starting mistral.rs: $MODEL_ID (Q$MODEL_QUANT), context=$CONTEXT_SIZE, CPU-only"
+exec "$MISTRALRS_BIN" serve \
+  --model-id "$MODEL_ID" \
+  --quant "$MODEL_QUANT" \
+  --cpu \
   --host 127.0.0.1 \
   --port "$MODEL_PORT" \
   --max-model-len "$CONTEXT_SIZE" \
-  -f "$MODEL_PATH"
+  --max-seqs 1 \
+  --no-ui
