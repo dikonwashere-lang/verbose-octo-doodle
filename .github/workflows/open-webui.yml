@@ -1,0 +1,129 @@
+name: NEXUS Open WebUI Tunnel
+
+on:
+  workflow_dispatch:
+    inputs:
+      nexus_api_base_url:
+        description: "Currently running NEXUS API base URL (include /v1)"
+        required: true
+        type: string
+        default: "https://distinction-fill-organic-sense.trycloudflare.com/v1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-open-webui
+  cancel-in-progress: true
+
+jobs:
+  open-webui:
+    name: Open WebUI + Cloudflare Tunnel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Validate secrets and input
+        shell: bash
+        env:
+          NEXUS_URL: ${{ inputs.nexus_api_base_url }}
+          NEXUS_KEY: ${{ secrets.NEXUS_API_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$NEXUS_URL" == https://* ]] || { echo "NEXUS API URL must start with https://"; exit 1; }
+          [[ "$NEXUS_URL" == */v1 ]] || { echo "NEXUS API URL must end in /v1"; exit 1; }
+          [[ -n "$NEXUS_KEY" ]] || { echo "Missing repository Actions secret: NEXUS_API_KEY"; exit 1; }
+          echo "NEXUS API URL and secret are configured."
+
+      - name: Install Cloudflare Tunnel client
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb
+          sudo dpkg -i /tmp/cloudflared.deb
+
+      - name: Start Open WebUI connected to NEXUS
+        shell: bash
+        env:
+          NEXUS_URL: ${{ inputs.nexus_api_base_url }}
+          NEXUS_KEY: ${{ secrets.NEXUS_API_KEY }}
+        run: |
+          set -euo pipefail
+          WEBUI_SECRET="$(openssl rand -hex 32)"
+          docker pull ghcr.io/open-webui/open-webui:main
+          docker run -d --name nexus-open-webui \
+            -p 127.0.0.1:3000:8080 \
+            -e WEBUI_SECRET_KEY="$WEBUI_SECRET" \
+            -e WEBUI_NAME="NEXUS AI" \
+            -e ENABLE_PERSISTENT_CONFIG=False \
+            -e OPENAI_API_BASE_URL="$NEXUS_URL" \
+            -e OPENAI_API_KEY="$NEXUS_KEY" \
+            -e DEFAULT_MODELS="qwen3.5-9b" \
+            -e AIOHTTP_CLIENT_TIMEOUT=1800 \
+            -e AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT=180 \
+            -e ENABLE_VERSION_UPDATE_CHECK=False \
+            ghcr.io/open-webui/open-webui:main
+
+          echo "Waiting for Open WebUI to become ready..."
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3000/health >/dev/null; then
+              echo "Open WebUI is healthy."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs nexus-open-webui
+          echo "Open WebUI did not become healthy in time."
+          exit 1
+
+      - name: Start public Cloudflare Quick Tunnel
+        shell: bash
+        run: |
+          set -euo pipefail
+          cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3000 > cloudflared.log 2>&1 &
+          echo $! > cloudflared.pid
+
+          WEBUI_URL=""
+          for i in $(seq 1 90); do
+            WEBUI_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' cloudflared.log | head -n 1 || true)"
+            if [[ -n "$WEBUI_URL" ]]; then break; fi
+            sleep 2
+          done
+
+          if [[ -z "$WEBUI_URL" ]]; then
+            cat cloudflared.log
+            echo "Cloudflare tunnel URL was not created."
+            exit 1
+          fi
+
+          echo "NEXUS_WEBUI_URL=$WEBUI_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "=============================================="
+          echo "NEXUS OPEN WEBUI: $WEBUI_URL"
+          echo "Create your first account on this page; it becomes the admin."
+          echo "=============================================="
+
+      - name: Keep UI and tunnel alive
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "NEXUS Open WebUI is running. This runner stays active until the job is cancelled or reaches its 350-minute limit."
+          while true; do
+            if ! kill -0 "$(cat cloudflared.pid)" 2>/dev/null; then
+              echo "Cloudflare tunnel process stopped."
+              cat cloudflared.log
+              exit 1
+            fi
+            if ! curl -fsS http://127.0.0.1:3000/health >/dev/null; then
+              echo "Open WebUI health check failed."
+              docker logs --tail 100 nexus-open-webui
+              exit 1
+            fi
+            echo "Open WebUI healthy; Cloudflare tunnel alive."
+            sleep 60
+          done
+
+      - name: Show diagnostic logs on failure
+        if: failure()
+        run: |
+          echo "===== Open WebUI logs ====="
+          docker logs --tail 150 nexus-open-webui 2>/dev/null || true
+          echo "===== Cloudflare logs ====="
+          tail -n 100 cloudflared.log 2>/dev/null || true
