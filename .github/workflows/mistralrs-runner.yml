@@ -1,0 +1,55 @@
+name: NEXUS Mistral.rs Runner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-mistralrs-runner
+  cancel-in-progress: true
+
+jobs:
+  serve:
+    name: Start Qwen3.5 API with mistral.rs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/powershell
+          df -h /
+
+      - name: Validate API secret
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+        run: |
+          if [ -z "$NEXUS_API_KEY" ]; then
+            echo "::error::Add the NEXUS_API_KEY repository secret before starting."
+            exit 1
+          fi
+
+      - name: Install mistral.rs and dependencies
+        run: bash scripts/install-mistralrs.sh
+
+      - name: Download Qwen3.5-9B Q4_K_M
+        run: |
+          mkdir -p models
+          hf download axteam/Qwen3.5-9B-GGUF Qwen3.5-9B-Q4_K_M.gguf --local-dir models
+          test -s models/Qwen3.5-9B-Q4_K_M.gguf
+          df -h /
+
+      - name: Start authenticated API and tunnel
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+          MODEL_PATH: models/Qwen3.5-9B-Q4_K_M.gguf
+          PORT: "8080"
+          MODEL_PORT: "8081"
+          CONTEXT_SIZE: "65536"
+        run: |
+          chmod +x scripts/*.sh
+          exec bash scripts/watchdog-mistralrs.sh
