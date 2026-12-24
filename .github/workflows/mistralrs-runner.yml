@@ -42,7 +42,7 @@ jobs:
           MODEL_ID: unsloth/Qwen3.5-4B-MTP-GGUF
           PORT: "8080"
           MODEL_PORT: "8081"
-          CONTEXT_SIZE: "65536"
+          CONTEXT_SIZE: "32768"
         run: |
           chmod +x scripts/*.sh
           exec bash scripts/watchdog-mistralrs.sh
